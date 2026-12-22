@@ -37,6 +37,7 @@ import {
 } from '../validation/routedErrors.lib'
 import { resetFieldMeta } from '../FieldApi/fieldState.lib'
 import { runFormListenerPipeline } from '../pipeline/listeners/listeners.lib'
+import { getDirtyFieldNames, getNonDefaultFieldNames } from './fieldMask.lib'
 import { updateFormOptions } from './formOptions.lib'
 import { initializeForm } from './initializeForm.lib'
 import { ArrayMethods } from './array-methods.lib'
@@ -56,7 +57,12 @@ import type {
 import type { FormListenerTriggers } from '../pipeline/listeners/formListeners.public'
 import type { FormOptionsOfType, InternalFormOptions } from './formOptions.lib'
 import type { FormGroupResetOptions } from '../FormGroupApi/FormGroupApi.public'
-import type { FormApi, FormResetOptions, FormState } from './FormApi.public'
+import type {
+  FieldMaskMode,
+  FormApi,
+  FormResetOptions,
+  FormState,
+} from './FormApi.public'
 import type { ScopedErrorTypes } from '../validation/state.public'
 import type { TanStackFormDefaultOptions } from '../defaultOptions.public'
 import type { ValidatorInstances } from '../pipeline/validation/ValidatorInstance.lib'
@@ -336,6 +342,12 @@ export class InternalFormApi<TFormData, TSubmitMeta = any> implements FormApi<
 
   getFieldMeta = (fieldName: string): InternalFieldMeta | undefined => {
     return this._tryGetFieldApi(fieldName)?.meta
+  }
+
+  getFieldMask = (mode: FieldMaskMode): Array<any> => {
+    return mode === 'dirty'
+      ? getDirtyFieldNames(this._fieldRootNode)
+      : getNonDefaultFieldNames(this.defaultValues, this._atoms.values.get())
   }
 
   setFieldValue = (

@@ -11,6 +11,7 @@ import type { FormApiFieldMethods } from './FormApiFieldMethods.types.public'
 import type { FormApiArrayMethods } from './FormApiArrayMethods.types.public'
 import type { ReadonlyAtom } from '@tanstack/store'
 import type { DynamicValidatorTriggers } from '../pipeline/events.public'
+import type { DeepKeys } from '../deep-keys.public'
 
 type FormError<TFormError extends ScopedErrorTypes> = FallbackToValidationIssue<
   TFormError extends ScopedErrorTypes<infer TError extends ValidationIssue, any>
@@ -211,6 +212,14 @@ export type ResetFn<in out TFormData> = (
   opts?: FormResetOptions,
 ) => void
 
+/**
+ * Selects the fields listed by `formApi.getFieldMask()`.
+ *
+ * - `'dirty'` lists fields marked dirty, even if their value is back to its default.
+ * - `'non-default'` lists fields whose value differs from `defaultValues`.
+ */
+export type FieldMaskMode = 'dirty' | 'non-default'
+
 export interface FormApi<
   in out TFormData,
   // TODO in out?
@@ -236,6 +245,22 @@ export interface FormApi<
    * It is preserved across option updates until a new `formId` is supplied.
    */
   readonly formId: string
+
+  /**
+   * Lists the paths of dirty or non-default fields, for example to build a
+   * partial update. The list is computed on each call and is not reactive.
+   *
+   * A listed path covers its whole subtree, so its subfields are not listed.
+   * An array is listed as a whole when its length differs from the default. Any
+   * array method also marks the whole array dirty.
+   *
+   * @example
+   * ```ts
+   * formApi.setFieldValue('profile.name', 'Ada')
+   * formApi.getFieldMask('non-default') // ['profile.name']
+   * ```
+   */
+  getFieldMask: (mode: FieldMaskMode) => Array<DeepKeys<TFormData>>
 
   /**
    * Runs form-level validators enabled for the specified `'change'` or
