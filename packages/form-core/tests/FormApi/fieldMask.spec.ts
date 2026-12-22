@@ -186,4 +186,63 @@ describe('InternalFormApi - getFieldMask', () => {
     expect(form.getFieldMask('non-default')).toEqual(mask)
     expect(form.state.isDefaultValue).toBe(mask.length === 0)
   })
+
+  it('lists other changes next to an unchanged key that no path can express', () => {
+    const form = new InternalFormApi({
+      defaultValues: { 'a.b': 1, name: 'Ada' },
+    })
+    form.reset({ 'a.b': 1, name: 'Grace' }, { updateDefaultValues: false })
+
+    expect(form.getFieldMask('non-default')).toEqual(['name'])
+  })
+
+  it('lists only the parent when the value of an empty key changes', () => {
+    const form = new InternalFormApi({
+      defaultValues: { map: { '': 'a', ok: 1 } },
+    })
+    form.reset({ map: { '': 'b', ok: 2 } }, { updateDefaultValues: false })
+
+    expect(form.getFieldMask('non-default')).toEqual(['map'])
+  })
+
+  it('lists an added key that shares its name with an inherited member', () => {
+    const { toString } = Object.prototype
+    const form = new InternalFormApi<{ map: Record<string, unknown> }>({
+      defaultValues: { map: { ok: 1 } },
+    })
+    form.reset({ map: { ok: 2, toString } }, { updateDefaultValues: false })
+
+    expect(form.getFieldMask('non-default')).toEqual(['map.ok', 'map.toString'])
+  })
+
+  it('stops where a changed value refers back to itself', () => {
+    type Node = { name: string; self?: Node }
+    const createNode = (name: string) => {
+      const node: Node = { name }
+      node.self = node
+      return node
+    }
+    const form = new InternalFormApi({ defaultValues: createNode('Ada') })
+    form.reset(createNode('Grace'), { updateDefaultValues: false })
+
+    expect(form.getFieldMask('non-default')).toEqual(['name', 'self'])
+  })
+
+  it('lists an index that became an array hole', () => {
+    const form = new InternalFormApi({ defaultValues: { list: [1, 2, 3] } })
+    const list = [1, 99, 3]
+    delete list[0]
+    form.reset({ list }, { updateDefaultValues: false })
+
+    expect(form.getFieldMask('non-default')).toEqual(['list[0]', 'list[1]'])
+  })
+
+  it('lists the whole form as an empty path when no field path fits', () => {
+    const form = new InternalFormApi({ defaultValues: { 'a.b': 1, ok: 1 } })
+    form.reset({ 'a.b': 2, ok: 2 }, { updateDefaultValues: false })
+
+    expect(form.getFieldMask('non-default')).toEqual([''])
+    expect(form.getFieldValue('')).toBe(form.state.values)
+    expect(() => form.setFieldValue('', {})).toThrow()
+  })
 })

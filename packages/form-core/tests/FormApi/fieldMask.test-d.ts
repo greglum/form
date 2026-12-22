@@ -6,13 +6,19 @@ type FormData = { name: string; people: Array<{ age: number }> }
 declare const form: FormApi<FormData, ScopedErrorTypes>
 
 describe('getFieldMask', () => {
-  it('returns field paths that other form methods accept', () => {
+  it('returns field paths, or an empty path for the whole form', () => {
     const mask = form.getFieldMask('dirty')
 
-    expectTypeOf(mask).toEqualTypeOf<Array<DeepKeys<FormData>>>()
+    expectTypeOf(mask).toEqualTypeOf<Array<DeepKeys<FormData> | ''>>()
     expectTypeOf(mask).toEqualTypeOf<
-      Array<'name' | 'people' | `people[${number}]` | `people[${number}].age`>
+      Array<
+        '' | 'name' | 'people' | `people[${number}]` | `people[${number}].age`
+      >
     >()
+    mask.map((path) =>
+      path === '' ? form.state.values : form.getFieldValue(path),
+    )
+    // @ts-expect-error The whole form is not a field, so callers must handle it.
     mask.map((path) => form.getFieldValue(path))
   })
 
