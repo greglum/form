@@ -237,6 +237,22 @@ describe('InternalFormApi - getFieldMask', () => {
     expect(form.getFieldMask('non-default')).toEqual(['list[0]', 'list[1]'])
   })
 
+  it('tells an array hole on either side from an undefined element', () => {
+    const filled = [undefined, 2, 3]
+    const holed = [undefined, 99, 3]
+    delete holed[0]
+
+    for (const [defaults, list] of [
+      [filled, holed],
+      [holed, filled],
+    ]) {
+      const form = new InternalFormApi({ defaultValues: { list: defaults } })
+      form.reset({ list }, { updateDefaultValues: false })
+
+      expect(form.getFieldMask('non-default')).toEqual(['list[0]', 'list[1]'])
+    }
+  })
+
   it('lists the whole form as an empty path when no field path fits', () => {
     const form = new InternalFormApi({ defaultValues: { 'a.b': 1, ok: 1 } })
     form.reset({ 'a.b': 2, ok: 2 }, { updateDefaultValues: false })

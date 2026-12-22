@@ -253,10 +253,10 @@ export interface FormApi<
    * A listed path covers its whole subtree, so its subfields are not listed.
    *
    * - `'non-default'` lists a whole array when its length differs from the default.
-   * - `'dirty'` lists a whole array after an array method changes it, unless
+   * - `'dirty'` lists a whole array after an array method updates it, unless
    *   `markAsDirty` is `false`.
-   * - A key that a path cannot express, such as `a.b`, lists its parent instead.
-   *   At the top level that is `''`, the whole form, which is not a field name.
+   * - `'non-default'` lists `''`, the whole form, when no field path fits. For
+   *   example, no path can express a top-level key named `a.b`.
    *
    * @example
    * ```ts
@@ -264,7 +264,10 @@ export interface FormApi<
    * formApi.getFieldMask('non-default') // ['profile.name']
    * ```
    */
-  getFieldMask: (mode: FieldMaskMode) => Array<DeepKeys<TFormData> | ''>
+  getFieldMask: {
+    (mode: 'dirty'): Array<DeepKeys<TFormData>>
+    (mode: FieldMaskMode): Array<DeepKeys<TFormData> | ''>
+  }
 
   /**
    * Runs form-level validators enabled for the specified `'change'` or

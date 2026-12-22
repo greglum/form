@@ -17,8 +17,8 @@ export function getDirtyFieldNames(
  * An empty path stands for the whole form.
  */
 export function getNonDefaultFieldNames(
-  defaultValue: unknown,
-  value: unknown,
+  defaultValue: any,
+  value: any,
   name = '',
   parents: Array<unknown> = [],
 ): Array<string> {
@@ -26,38 +26,32 @@ export function getNonDefaultFieldNames(
   // Cyclic values have no deepest path.
   if (parents.includes(value)) return [name]
 
+  const isArray = Array.isArray(value)
+  // Indices only line up with the defaults while the length is unchanged.
+  const hasComparableKeys = isArray
+    ? Array.isArray(defaultValue) && defaultValue.length === value.length
+    : isPlainObject(defaultValue) && isPlainObject(value)
+  if (!hasComparableKeys) return [name]
+
   const path = [...parents, value]
-  let names: Array<string> = []
-  if (Array.isArray(defaultValue) && Array.isArray(value)) {
-    // Indices only line up with the defaults while the length is unchanged.
-    if (defaultValue.length === value.length) {
-      // `Array.from` keeps holes, which `flatMap` would skip.
-      names = Array.from(value).flatMap((item, index) =>
-        getNonDefaultFieldNames(
-          defaultValue[index],
-          item,
-          `${name}[${index}]`,
-          path,
-        ),
-      )
-    }
-  } else if (isPlainObject(defaultValue) && isPlainObject(value)) {
-    names = Object.keys({ ...defaultValue, ...value }).flatMap((key) => {
-      const childName = concatenateFieldNames(name, key)
-      const childNames =
-        hasOwn(defaultValue, key) && hasOwn(value, key)
-          ? getNonDefaultFieldNames(
-              defaultValue[key],
-              value[key],
-              childName,
-              path,
-            )
-          : [childName]
-      // Paths cannot express keys such as `a.b` or ``, so list the parent.
-      const isPathKey = /^[^.[\]]+$/.test(key)
-      return childNames.length > 0 && !isPathKey ? [name] : childNames
-    })
-  }
+  const keys = Object.keys({ ...defaultValue, ...value })
+  const names = keys.flatMap((key) => {
+    const childName = isArray
+      ? `${name}[${key}]`
+      : concatenateFieldNames(name, key)
+    const childNames =
+      hasOwn(defaultValue, key) && hasOwn(value, key)
+        ? getNonDefaultFieldNames(
+            defaultValue[key],
+            value[key],
+            childName,
+            path,
+          )
+        : [childName]
+    // Paths cannot express keys such as `a.b` or ``, so list the parent.
+    const isPathKey = (isArray ? /^\d+$/ : /^[^.[\]]+$/).test(key)
+    return childNames.length > 0 && !isPathKey ? [name] : childNames
+  })
 
   // A listed parent covers all of its subfields.
   return names.length > 0 && !names.includes(name) ? names : [name]
@@ -67,7 +61,7 @@ function hasOwn(value: object, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(value, key)
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
+function isPlainObject(value: unknown): boolean {
   if (typeof value !== 'object' || value === null) return false
   const prototype = Object.getPrototypeOf(value)
   return prototype === Object.prototype || prototype === null
